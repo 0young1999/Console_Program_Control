@@ -59,14 +59,12 @@ namespace Console_Program_Control
 			});
 
 			// discord 로그 과거 기록 삭제
-			if (rtbDiscord.TextLength > 2000000000)
+			if (rtbDiscord.TextLength > 200000)
 			{
-				rtbDiscord.Invoke((MethodInvoker)delegate
+				rtbDiscord.BeginInvoke((MethodInvoker)delegate
 				{
-					lock (rtbDiscord)
-					{
-						rtbDiscord.Text = rtbDiscord.Text.Remove(0, 1000000000);
-					}
+					rtbDiscord.Select(0, rtbDiscord.TextLength - 100000);
+					rtbDiscord.SelectedText = string.Empty;
 				});
 			}
 
@@ -81,17 +79,18 @@ namespace Console_Program_Control
 			}
 		}
 
+		private readonly object logLock = new object();
 		private DateTime LogStartTime = DateTime.Now;
 		public void MainLogAppend(eMainLogType type, bool isRequest, string msg)
 		{
 			try
 			{
-				lock (rtbDiscord)
+				lock (logLock)
 				{
 					string logMsg = string.Format("[{0}:{1}]{3}\r\n{2}\r\n",
 						isRequest ? "R" : "W", DateTime.Now.ToString("HH:mm:ss:fff"), msg, type.ToString());
 
-					rtbDiscord.Invoke((MethodInvoker)delegate
+					rtbDiscord.BeginInvoke((MethodInvoker)delegate
 					{
 						rtbDiscord.AppendText(logMsg);
 						rtbDiscord.ScrollToCaret();

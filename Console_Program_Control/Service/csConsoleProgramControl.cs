@@ -142,11 +142,14 @@ namespace Console_Program_Control.Service
 		{
 			if (process != null)
 			{
+				bool attached = false;
 				try
 				{
 					if (AttachConsole((uint)process.Id) == false) return;
+					attached = true;
 
-					//if (SetConsoleCtrlHandler(IntPtr.Zero, true) == false) return;
+					// 콘솔 연결 시 처리기가 초기화되므로, Ctrl+C를 보내기 전에 CPC 자신을 보호한다.
+					if (SetConsoleCtrlHandler(IntPtr.Zero, true) == false) return;
 
 					if (GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0) == false) return;
 
@@ -155,9 +158,12 @@ namespace Console_Program_Control.Service
 				catch { }
 				finally
 				{
-					FreeConsole();
-
-					//SetConsoleCtrlHandler(IntPtr.Zero, false);
+					// Ctrl+C 전달이 끝나고 콘솔에서 분리될 때까지 보호를 유지한다.
+					if (attached && FreeConsole())
+					{
+						// 이후 실행하는 서버가 Ctrl+C 무시 설정을 상속하지 않도록 원래대로 돌린다.
+						SetConsoleCtrlHandler(IntPtr.Zero, false);
+					}
 				}
 			}
 		}

@@ -16,6 +16,9 @@ namespace Console_Program_Control.Service
 {
 	public class csDiscord
 	{
+		internal static readonly csDiscordEventQueue Events = new csDiscordEventQueue(ex =>
+			FormMain.GetInstance().MainLogAppend(eMainLogType.DiscordAPI, true, ex.ToString()));
+
 		private static csDiscord instance;
 		public static csDiscord GetInstance()
 		{
@@ -31,7 +34,6 @@ namespace Console_Program_Control.Service
 
 		DiscordSocketClient client;
 		CommandService commands;
-		SocketCommandContext commandContext;
 		InteractionService interactionService;
 		IServiceProvider services;
 
@@ -71,15 +73,17 @@ namespace Console_Program_Control.Service
 
 			//로그 수신 시 로그 출력 함수에서 출력되도록 설정
 			client.Log += OnClientLogReceived;
-			client.UserVoiceStateUpdated += Client_UserVoiceStateUpdated;
-			client.InteractionCreated += InteractionCreated;
+			client.UserVoiceStateUpdated += (user, before, after) => Events.Enqueue(() => Client_UserVoiceStateUpdated(user, before, after));
+			client.InteractionCreated += arg => IsCustomInteraction(arg)
+				? Events.RunIndependently(() => InteractionCreated(arg))
+				: Task.CompletedTask;
 			commands.Log += OnClientLogReceived;
+			interactionService.Log += OnClientLogReceived;
 
 			await services.GetRequiredService<csInteractionHandler>().InitializeAsync();
 			await client.LoginAsync(TokenType.Bot, csPrivateCode.DiscordToken); //봇의 토큰을 사용해 서버에 로그인
+			client.MessageReceived += arg => Events.Enqueue(() => OnClientMessage(arg));
 			await client.StartAsync();                         //봇이 이벤트를 수신하기 시작
-
-			client.MessageReceived += OnClientMessage;         //봇이 메시지를 수신할 때 처리하도록 설정
 
 			await Task.Delay(-1);   //봇이 종료되지 않도록 블로킹
 		}
@@ -182,7 +186,7 @@ namespace Console_Program_Control.Service
 				csConsoleProgramControl control = csConsoleProgramControl.GetInstance();
 				csConsoleTargetControl _ctc = csConsoleTargetControl.GetInstance();
 
-				commandContext = new SocketCommandContext(client, message);
+				var commandContext = new SocketCommandContext(client, message);
 				var dmChannel = await arg.Author.CreateDMChannelAsync();
 
 				msg = msg.Remove(0, setting.CommandSTX.Length).Trim();
@@ -572,7 +576,7 @@ namespace Console_Program_Control.Service
 						sb.Append("OUTPUT : ").Append(outPut);
 
 						FormMain.GetInstance().MainLogAppend(eMainLogType.DiscordAutoResponse, false, sb.ToString());
-						commandContext = new SocketCommandContext(client, message);
+						var commandContext = new SocketCommandContext(client, message);
 						_ = commandContext.Channel.SendMessageAsync(outPut);
 					}
 				}
@@ -599,6 +603,12 @@ namespace Console_Program_Control.Service
 			}
 		}
 
+		internal static bool IsCustomInteraction(SocketInteraction interaction)
+		{
+			return interaction is SocketMessageComponent component && component.Data.CustomId is
+				"Server_Select_Menu" or "Select_Menu_PlugIn_Minecraft" or
+				"Select_Menu_PlugIn_Left4Dead2_ACS-MapChange" or "Select_Menu_PlugIn_Left4Dead2_ACS-ChapterChange";
+		}
 		private async Task InteractionCreated(SocketInteraction arg)
 		{
 			csConsoleProgramControl control = csConsoleProgramControl.GetInstance();
@@ -747,7 +757,7 @@ namespace Console_Program_Control.Service
 		private Task OnClientLogReceived(LogMessage msg)
 		{
 			//Console.WriteLine(msg.ToString());  //로그 출력
-			FormMain.GetInstance().MainLogAppend(eMainLogType.DiscordAPI, true, msg.ToString());
+			_ = Task.Run(() => FormMain.GetInstance().MainLogAppend(eMainLogType.DiscordAPI, true, msg.ToString()));
 			return Task.CompletedTask;
 		}
 
@@ -773,7 +783,7 @@ namespace Console_Program_Control.Service
 		public bool IsGatewayConnected()
 		{
 			// 게이트웨이 웹소켓 연결 상태
-			return client.ConnectionState == ConnectionState.Connected
+			return client != null && client.ConnectionState == ConnectionState.Connected
 				&& client.LoginState == LoginState.LoggedIn
 				&& client.CurrentUser != null; // 토큰 OK & Ready 이후라면 보통 채워짐
 		}
