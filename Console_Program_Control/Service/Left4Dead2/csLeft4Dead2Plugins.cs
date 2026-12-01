@@ -1,14 +1,11 @@
-﻿using Azure;
-using Console_Program_Control.Data;
+﻿using Console_Program_Control.Data;
 using Console_Program_Control.Data.LEFT4DEAD2;
 using Console_Program_Control.HIDE.CODE;
 using MySql.Data.MySqlClient;
 using System.Collections.Concurrent;
 using System.Data;
 using System.Net.Sockets;
-using System.Reflection.Metadata.Ecma335;
 using System.Text;
-using System.Windows.Forms.VisualStyles;
 using Young.Setting;
 using static Console_Program_Control.Data.LEFT4DEAD2.csLeft4Dead2PluginsMapControl;
 
@@ -137,7 +134,7 @@ namespace Console_Program_Control.Service.Left4Dead2
 
 							DateTime startTime = DateTime.Now;
 
-							while (startTime + new TimeSpan(0,0,5) > DateTime.Now)
+							while (startTime + new TimeSpan(0, 0, 5) > DateTime.Now)
 							{
 								int stxIndex = ReceivedStack.IndexOf('\x02');
 								int etxIndex = ReceivedStack.IndexOf('\x03');
@@ -290,7 +287,7 @@ namespace Console_Program_Control.Service.Left4Dead2
 
 											decimal persent = (decimal)currEnt / maxEnt * 100;
 
-											main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, 
+											main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false,
 												$"엔티티 경고 : {currEnt.ToString("N0")}/{maxEnt.ToString("N0")}({persent.ToString("N2")}%)");
 										}
 									}

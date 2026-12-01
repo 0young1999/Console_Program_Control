@@ -1,5 +1,4 @@
-﻿using Azure;
-using Console_Program_Control.Data;
+﻿using Console_Program_Control.Data;
 using Console_Program_Control.Data.LEFT4DEAD2;
 using Console_Program_Control.HIDE.CODE;
 using Console_Program_Control.Service.AI;
@@ -10,7 +9,6 @@ using Discord.Commands;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
-using Org.BouncyCastle.Crypto.Engines;
 using System.Text;
 using static Console_Program_Control.Data.csDiscordVoiceChannelLog;
 
@@ -507,7 +505,7 @@ namespace Console_Program_Control.Service
 							{
 								plugins.ReLoadDelay = delay;
 								plugins.Save();
-								
+
 								response = "적용 완료";
 							}
 							else

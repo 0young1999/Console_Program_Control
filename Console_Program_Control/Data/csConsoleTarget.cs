@@ -50,6 +50,10 @@ namespace Console_Program_Control.Data
 		[DefaultValue(true)]
 		public bool NotUseKill { get; set; }
 
+		[DisplayName("Control + C")]
+		[Category("종료")]
+		public bool ControlC { get; set; }
+
 		[DisplayName("타겟 프로그램 종료시 딜레이(ms)")]
 		[Description("종료전 딜레이될 시간입니다, 명령간 딜레이 시간으로도 사용됩니다.")]
 		[Category("종료")]

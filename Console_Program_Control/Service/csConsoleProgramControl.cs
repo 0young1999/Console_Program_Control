@@ -5,6 +5,7 @@ using Discord.Commands;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -26,6 +27,24 @@ namespace Console_Program_Control.Service
 		private Process? process;
 		private StreamReader? reader;
 		private StreamWriter? writer;
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool AttachConsole(uint dwProcessId);
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool FreeConsole();
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool GenerateConsoleCtrlEvent(
+			uint dwCtrlEvent,
+			uint dwProcessGroupId);
+
+		[DllImport("kernel32.dll", SetLastError = true)]
+		private static extern bool SetConsoleCtrlHandler(
+			IntPtr HandlerRoutine,
+			bool Add);
+
+		private const uint CTRL_C_EVENT = 0;
 
 		public bool Start()
 		{
@@ -117,6 +136,30 @@ namespace Console_Program_Control.Service
 				catch { }
 			}
 			return false;
+		}
+
+		public void ControlC()
+		{
+			if (process != null)
+			{
+				try
+				{
+					if (AttachConsole((uint)process.Id) == false) return;
+
+					//if (SetConsoleCtrlHandler(IntPtr.Zero, true) == false) return;
+
+					if (GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0) == false) return;
+
+					WaitKillDelay();
+				}
+				catch { }
+				finally
+				{
+					FreeConsole();
+
+					//SetConsoleCtrlHandler(IntPtr.Zero, false);
+				}
+			}
 		}
 
 		//private async Task RCON(string ip, int port, string password, string msg)
@@ -211,6 +254,11 @@ namespace Console_Program_Control.Service
 		{
 			if (isAlive())
 			{
+
+				if (_ctc.getTarget().ControlC)
+				{
+					ControlC();
+				}
 				if (_ctc.getTarget().KillCommand.Count > 0)
 				{
 					foreach (string msg in _ctc.getTarget().KillCommand)
@@ -252,6 +300,11 @@ namespace Console_Program_Control.Service
 
 			if (isAlive())
 			{
+				if (_ctc.getTarget().ControlC)
+				{
+					ControlC();
+				}
+				
 				if (_ctc.getTarget().KillCommand.Count > 0)
 				{
 					for (int i = 0; i < _ctc.getTarget().KillCommand.Count; i++)

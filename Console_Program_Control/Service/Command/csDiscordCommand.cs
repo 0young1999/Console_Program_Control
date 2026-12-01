@@ -128,8 +128,13 @@ namespace Console_Program_Control.Service.Command
 
 			if (control.isAlive())
 			{
+				if (_ctc.getTarget().ControlC)
+				{
+					control.ControlC();
+				}
 				if (_ctc.getTarget().KillCommand.Count > 0)
 				{
+
 					for (int i = 0; i < _ctc.getTarget().KillCommand.Count; i++)
 					{
 						control.process_WriteMSG(_ctc.getTarget().KillCommand[i]);
