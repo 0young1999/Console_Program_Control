@@ -1,14 +1,18 @@
 ﻿using Azure;
 using Console_Program_Control.Data;
+using Console_Program_Control.Data.LEFT4DEAD2;
 using Console_Program_Control.HIDE.CODE;
 using MySql.Data.MySqlClient;
 using System.Collections.Concurrent;
 using System.Data;
 using System.Net.Sockets;
+using System.Reflection.Metadata.Ecma335;
 using System.Text;
+using System.Windows.Forms.VisualStyles;
 using Young.Setting;
+using static Console_Program_Control.Data.LEFT4DEAD2.csLeft4Dead2PluginsMapControl;
 
-namespace Console_Program_Control.Service
+namespace Console_Program_Control.Service.Left4Dead2
 {
 	public class csLeft4Dead2Plugins : csAutoSaveLoad
 	{
@@ -26,6 +30,11 @@ namespace Console_Program_Control.Service
 			threadServerConnect.Name = "tL4D2ServerConnect";
 			threadServerConnect.IsBackground = true;
 			threadServerConnect.Start();
+
+			threadServerConnectLogIO = new Thread(ServerConnectIOLog);
+			threadServerConnectLogIO.Name = "tL4D2ServerConnectIOLog";
+			threadServerConnectLogIO.IsBackground = true;
+			threadServerConnectLogIO.Start();
 
 			threadProcessingReceive = new Thread(ProcessingReceive);
 			threadProcessingReceive.Name = "tL4D2ProcessingReceive";
@@ -46,19 +55,33 @@ namespace Console_Program_Control.Service
 		#region 설정 관련
 		public string TargetServerName { get; set; }
 		public string TargetChannelName { get; set; }
+		public int ReLoadDelay { get; set; }
+		public eDifficulty DiffaltDifficulty { get; set; }
 		#endregion
 
 		private csLeft4Dead2PluginsData_Kill_Count kill_Count = csLeft4Dead2PluginsData_Kill_Count.GetInstance();
 		private csLeft4Dead2CoolTimeServer ctServer = csLeft4Dead2CoolTimeServer.GetInstance();
+		private csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
 
 		TcpClient tcpClient;
 		NetworkStream stream;
 		private string LastErrorServerConnect = string.Empty;
 		private string LastErrorProcessingReceive = string.Empty;
+		private ConcurrentQueue<string> ioLogStack = new ConcurrentQueue<string>();
 		private ConcurrentQueue<RecevieStemp> ReceiveStack = new ConcurrentQueue<RecevieStemp>();
 		private ConcurrentQueue<RecevieStemp> ProcessEndList = new ConcurrentQueue<RecevieStemp>();
 
+		public enum eDifficulty
+		{
+			easy = 0,
+			normal = 1,
+			hard = 2,
+			impossible = 3,
+		}
+
+		private bool isServerFirstRun = false;
 		private Thread threadServerConnect;
+		private Thread threadServerConnectLogIO;
 		public DateTime dtLastStartServerConnect = DateTime.Now;
 		private static object lockSendMsg = new object();
 		private void ServerConnect()
@@ -71,6 +94,13 @@ namespace Console_Program_Control.Service
 			dc.SendMessage(TargetServerName, TargetChannelName, "[LEFT4DEAD2]서버 접속 대기 중...");
 			while (true)
 			{
+				if (csConsoleTargetControl.GetInstance().getTarget().GameType != GameType.Left4Dead2 || csConsoleProgramControl.GetInstance().isAlive() == false)
+				{
+					Thread.Sleep(1000);
+					continue;
+				}
+
+
 				try
 				{
 					dtLastStartServerConnect = DateTime.Now;
@@ -81,6 +111,10 @@ namespace Console_Program_Control.Service
 					stream = tcpClient.GetStream();
 					stream.ReadTimeout = 100;
 					string ReceivedStack = string.Empty;
+
+					isServerFirstRun = true;
+
+					SendMsg("챕터 정보 호출");
 
 					while (tcpClient.Connected)
 					{
@@ -96,6 +130,8 @@ namespace Console_Program_Control.Service
 							//Directory.CreateDirectory(logPath);
 							//logPath += $"\\{DateTime.Now.Day}.log";
 							//File.AppendAllText(logPath, $"[{DateTime.Now.ToString("HH mm ss fff")}]{receivedResponse}\n");
+
+							ioLogStack.Enqueue(receivedResponse);
 
 							ReceivedStack += receivedResponse;
 
@@ -137,7 +173,7 @@ namespace Console_Program_Control.Service
 							lock (lockSendMsg)
 							{
 								lastWDT = DateTime.Now;
-								byte[] WDbytes = Encoding.UTF8.GetBytes(((char)2) + "WDT" + ((char)3));
+								byte[] WDbytes = Encoding.UTF8.GetBytes((char)2 + "WDT" + (char)3);
 								stream.Write(WDbytes, 0, WDbytes.Length);
 							}
 						}
@@ -157,6 +193,27 @@ namespace Console_Program_Control.Service
 				{
 					tcpClient.Dispose();
 					tcpClient = new TcpClient();
+				}
+
+				Thread.Sleep(1);
+			}
+		}
+
+		private void ServerConnectIOLog()
+		{
+			while (true)
+			{
+				while (ioLogStack.IsEmpty == false)
+				{
+					if (ioLogStack.TryDequeue(out string? received) && string.IsNullOrEmpty(received) == false)
+					{
+						string logPath = $"LEFT4DEAD\\TCP_LOG\\{DateTime.Now.Year}\\{DateTime.Now.Month}";
+						Directory.CreateDirectory(logPath);
+						logPath += $"\\{DateTime.Now.Day}.log";
+						File.AppendAllText(logPath, $"[{DateTime.Now.ToString("HH mm ss fff")}]{received}\n");
+					}
+
+					Thread.Sleep(1);
 				}
 
 				Thread.Sleep(1);
@@ -207,6 +264,10 @@ namespace Console_Program_Control.Service
 								case "탱크 사망 정보":
 									ctServer.SendToAllClient(Receive.recevieMessage);
 									break;
+								case "ROUND RESET":
+									csConsoleProgramControl.GetInstance().process_WriteMSG($"z_difficulty {DiffaltDifficulty}");
+									ctServer.SendToAllClient(Receive.recevieMessage);
+									break;
 								case "스킬 가동":
 									{
 										string[] splits = Receive.recevieMessage.Split("|");
@@ -216,6 +277,128 @@ namespace Console_Program_Control.Service
 											string skillID = splits[2];
 											string coolTime = splits[3];
 											ctServer.SendSkill(steamID64, $"RunSkill|{skillID}|{coolTime}");
+										}
+									}
+									break;
+								case "엔티티 카운트":
+									{
+										string[] splits = Receive.recevieMessage.Split("|");
+										if (splits.Length == 3)
+										{
+											int currEnt = int.Parse(splits[1]);
+											int maxEnt = int.Parse(splits[2]);
+
+											decimal persent = (decimal)currEnt / maxEnt * 100;
+
+											main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, 
+												$"엔티티 경고 : {currEnt.ToString("N0")}/{maxEnt.ToString("N0")}({persent.ToString("N2")}%)");
+										}
+									}
+									break;
+								case "SetChapter":
+									{
+										string[] splits = Receive.recevieMessage.Split("|");
+
+										string newChapterCode = splits[1];
+
+										main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]SetChapter {newChapterCode}");
+
+										if (isServerFirstRun)
+										{
+											isServerFirstRun = false;
+
+											new Task(() =>
+											{
+												DateTime timeOut = DateTime.Now + new TimeSpan(0, 0, ReLoadDelay);
+												while (DateTime.Now < timeOut)
+												{
+													Thread.Sleep(1);
+												}
+												csConsoleProgramControl.GetInstance().process_WriteMSG($"changelevel {map.lastChapterCode}");
+												main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]changelevel {map.lastChapterCode}");
+											}).Start();
+
+											break;
+										}
+
+										if (map.isFinaleFirstRun)
+										{
+											map.isFinaleFirstRun = false;
+
+											new Task(() =>
+											{
+												DateTime timeOut = DateTime.Now + new TimeSpan(0, 0, ReLoadDelay);
+												while (DateTime.Now < timeOut)
+												{
+													Thread.Sleep(1);
+												}
+												csConsoleProgramControl.GetInstance().process_WriteMSG($"changelevel {newChapterCode}");
+												main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]changelevel {newChapterCode}");
+											}).Start();
+											break;
+										}
+
+										if (map.lastChapterCode.Equals(newChapterCode))
+										{
+											SendMsg($"SendChat|[CPC]남은 재시도 횟수 : {map.iMaxRetryCount - map.iRetryCount}");
+											main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]RetryCount {map.iMaxRetryCount - map.iRetryCount}");
+										}
+										else
+										{
+											map.iRetryCount = 0;
+											map.lastChapterCode = newChapterCode;
+
+											Chapter? currChapter = map.GetChapter(newChapterCode);
+
+											if (currChapter != null && currChapter.isSkip)
+											{
+												Chapter? nextChapter = map.GetNextChapter();
+
+												if (nextChapter != null)
+												{
+													csConsoleProgramControl.GetInstance().process_WriteMSG($"changelevel {nextChapter.sChapterCode}");
+													main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]changelevel {nextChapter.sChapterCode}");
+												}
+											}
+										}
+
+										map.Save();
+									}
+									break;
+								case "FinaleWin Event":
+									{
+										map.isFinaleFirstRun = true;
+
+										main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]FinaleWin Event");
+
+										Chapter? nextChapter = map.GetNextChapter();
+
+										if (nextChapter == null)
+										{
+											nextChapter = map.maps[0].chapters[0];
+										}
+										csConsoleProgramControl.GetInstance().process_WriteMSG($"changelevel {nextChapter.sChapterCode}");
+										main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]changelevel {nextChapter.sChapterCode}");
+									}
+									break;
+								case "MissionLost Event":
+									{
+										map.iRetryCount++;
+
+										if (map.iRetryCount > map.iMaxRetryCount)
+										{
+											main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, "[ACS]재시도 카운트 초과");
+											Chapter? chapter = map.GetNextChapter();
+											if (chapter != null)
+											{
+												csConsoleProgramControl.GetInstance().process_WriteMSG($"changelevel {chapter.sChapterCode}");
+												main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[ACS]changelevel {chapter.sChapterCode}");
+												map.isFinaleFirstRun = true;
+											}
+											else
+											{
+												SendMsg($"SendChat|[CPC]다음 챕터를 찾을 수 없습니다.");
+											}
 										}
 									}
 									break;
@@ -340,8 +523,8 @@ namespace Console_Program_Control.Service
 					int iDelayAgv = iDelayTotal / listM.Count;
 					int iProcessAgv = iProcessTotal / listM.Count;
 
-					float fDelayPersent = ((float)iDelayTotal / 60000) * 100;
-					float fProcessPersent = ((float)iProcessTotal / 60000) * 100;
+					float fDelayPersent = (float)iDelayTotal / 60000 * 100;
+					float fProcessPersent = (float)iProcessTotal / 60000 * 100;
 
 					if (fDelayPersent >= fMDelayMaxLoad)
 					{
@@ -405,8 +588,8 @@ namespace Console_Program_Control.Service
 					int iDelayAgv = iDelayTotal / listH.Count;
 					int iProcessAgv = iProcessTotal / listH.Count;
 
-					float fDelayPersent = ((float)iDelayTotal / 3600000) * 100;
-					float fProcessPersent = ((float)iProcessTotal / 3600000) * 100;
+					float fDelayPersent = (float)iDelayTotal / 3600000 * 100;
+					float fProcessPersent = (float)iProcessTotal / 3600000 * 100;
 
 					if (fDelayPersent >= fHDelayMaxLoad)
 					{
@@ -527,7 +710,7 @@ namespace Console_Program_Control.Service
 				main.MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"알수 없는 구문 : {receive}");
 			}
 		}
-		public void SendChat(string msg)
+		public void SendMsg(string msg)
 		{
 			lock (lockSendMsg)
 			{
@@ -535,7 +718,7 @@ namespace Console_Program_Control.Service
 				{
 					try
 					{
-						byte[] WDbytes = Encoding.UTF8.GetBytes(((char)2) + $"SendChat|{msg}" + ((char)3));
+						byte[] WDbytes = Encoding.UTF8.GetBytes((char)2 + msg + (char)3);
 						stream.Write(WDbytes, 0, WDbytes.Length);
 					}
 					catch { }

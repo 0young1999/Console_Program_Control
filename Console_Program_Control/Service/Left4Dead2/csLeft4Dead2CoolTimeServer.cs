@@ -2,7 +2,7 @@
 using System.Net.Sockets;
 using System.Text;
 
-namespace Console_Program_Control.Service
+namespace Console_Program_Control.Service.Left4Dead2
 {
 	public class csLeft4Dead2CoolTimeServer
 	{
@@ -193,7 +193,7 @@ namespace Console_Program_Control.Service
 				if (isError) return false;
 				try
 				{
-					byte[] WDbytes = Encoding.UTF8.GetBytes(((char)2) + msg + ((char)3));
+					byte[] WDbytes = Encoding.UTF8.GetBytes((char)2 + msg + (char)3);
 					stream.Write(WDbytes, 0, WDbytes.Length);
 					return true;
 				}

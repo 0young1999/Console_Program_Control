@@ -22,9 +22,9 @@ namespace Console_Program_Control.Service.AI
 
 		public void Load()
 		{
-			(enable ??= csAutoResponseEnable.GetInstance()).Load();
-			(disable ??= csAutoResponseDisable.GetInstance()).Load();
-			(needCheck ??= csAutoResponseNeedCheck.GetInstance()).Load();
+			enable ??= csAutoResponseEnable.GetInstance();
+			disable ??= csAutoResponseDisable.GetInstance();
+			needCheck ??= csAutoResponseNeedCheck.GetInstance();
 
 			for (int i = 0; i < enable.datas.Count; i++)
 			{

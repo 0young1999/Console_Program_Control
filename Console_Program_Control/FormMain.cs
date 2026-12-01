@@ -1,5 +1,6 @@
 using Console_Program_Control.Data;
 using Console_Program_Control.Service;
+using Console_Program_Control.Service.Left4Dead2;
 using GameSideProgramAutoStarter;
 using Young.Setting;
 
@@ -22,12 +23,13 @@ namespace Console_Program_Control
 
 		private csDiscord _discord;
 		private csLeft4Dead2Plugins _l4d2Plugins;
+		private csBotActive _botActive;
 
 		private void FormMain_Load(object sender, EventArgs e)
 		{
 			tmTime.Enabled = true;
 
-			Text += "(2025-08-11 PM 08:45)";
+			Text += "(2025-09-30 AM 12:16)";
 		}
 
 		private void tmTime_Tick(object sender, EventArgs e)
@@ -42,6 +44,12 @@ namespace Console_Program_Control
 			if (_l4d2Plugins == null)
 			{
 				_l4d2Plugins = csLeft4Dead2Plugins.GetInstance();
+			}
+
+			// 프로그램 시작시 봇 관리 시작
+			if (_botActive == null)
+			{
+				_botActive = csBotActive.GetInstance();
 			}
 
 			// 시간 갱신
@@ -127,6 +135,7 @@ namespace Console_Program_Control
 			sf._SetObject(csLeft4Dead2Plugins.GetInstance(), "L4D2");
 			//sf._SetObject(csMinecraft.GetInstance(), "마크 연동");
 			//sf._SetObject(csAutoResponse.GetInstance(), "자동 응답");
+			sf._SetObject(csBotActive.GetInstance(), "봇 관리");
 			sf.Shown += (showSender, showE) =>
 			{
 				Invoke((MethodInvoker)delegate
@@ -186,5 +195,6 @@ namespace Console_Program_Control
 		DiscordSendCommandConsoleServer = 5,
 		DiscordCommandWikiParse = 6,
 		Left4Dead2Plugins = 7,
+		BotAcitve = 8,
 	}
 }

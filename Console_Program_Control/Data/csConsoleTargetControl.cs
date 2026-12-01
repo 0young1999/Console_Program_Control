@@ -26,11 +26,12 @@ namespace Console_Program_Control.Data
 
 		public csConsoleTarget getTarget()
 		{
+			if (Selected == -1) Selected = 0;
 			return consoles[Selected];
 		}
 
-		[DefaultValue(-1)]
-		public int Selected { get; set; } = -1;
+		[DefaultValue(0)]
+		public int Selected { get; set; } = 0;
 
 		public List<csConsoleTarget> consoles { get; set; } = new List<csConsoleTarget>();
 	}

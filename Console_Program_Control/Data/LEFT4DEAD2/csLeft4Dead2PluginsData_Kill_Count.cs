@@ -1,6 +1,7 @@
-﻿using System.Text;
+﻿using System.Collections.Concurrent;
+using System.Text;
 
-namespace Console_Program_Control.Data
+namespace Console_Program_Control.Data.LEFT4DEAD2
 {
 	public class csLeft4Dead2PluginsData_Kill_Count
 	{
@@ -16,6 +17,11 @@ namespace Console_Program_Control.Data
 			datas = new List<csData>();
 
 			LoadKillCount();
+
+			threadIOProcessing = new Thread(IOProcessing);
+			threadIOProcessing.IsBackground = true;
+			threadIOProcessing.Name = "Kill_Count_IO";
+			threadIOProcessing.Start();
 		}
 
 		private FormMain main;
@@ -77,9 +83,16 @@ namespace Console_Program_Control.Data
 
 				if (isNotAppendLog) return;
 				string path = "LEFT4DEAD\\KILL_COUNT";
-				Directory.CreateDirectory(path);
+				//Directory.CreateDirectory(path);
 				path += $"\\KILL_COUNT({DateTime.Now.ToString("yyyy-MM-dd")}).log";
-				File.AppendAllText(path, command + "\n");
+				//File.AppendAllText(path, command + "\n");
+
+				IOData data = new IOData();
+				data.type = eIOType.Append;
+				data.Target = path;
+				data.Data = command + "\n";
+
+				IOStack.Enqueue(data);
 			}
 			else
 			{
@@ -102,9 +115,16 @@ namespace Console_Program_Control.Data
 
 				if (isNotAppendLog) return;
 				string path = "LEFT4DEAD\\KILL_COUNT";
-				Directory.CreateDirectory(path);
+				//Directory.CreateDirectory(path);
 				path += $"\\KILL_COUNT({DateTime.Now.ToString("yyyy-MM-dd")}).log";
-				File.AppendAllText(path, command + "\n");
+				//File.AppendAllText(path, command + "\n");
+
+				IOData data = new IOData();
+				data.type = eIOType.Append;
+				data.Target = path;
+				data.Data = command + "\n";
+
+				IOStack.Enqueue(data);
 			}
 			else
 			{
@@ -214,6 +234,38 @@ namespace Console_Program_Control.Data
 			return sb.ToString();
 		}
 
+		private Thread threadIOProcessing;
+		private ConcurrentQueue<IOData> IOStack = new ConcurrentQueue<IOData>();
+		public void IOProcessing()
+		{
+			while (true)
+			{
+				try
+				{
+					if (IOStack.IsEmpty == false && IOStack.TryDequeue(out IOData? data) && data != null)
+					{
+						Directory.CreateDirectory(Path.GetDirectoryName(data?.Target));
+
+						switch (data.type)
+						{
+							case eIOType.Overide:
+								File.WriteAllText(data.Target, data.Data);
+								break;
+							case eIOType.Append:
+								File.AppendAllText(data.Target, data.Data);
+								break;
+						}
+					}
+
+					Thread.Sleep(1);
+				}
+				catch (Exception e)
+				{
+					FormMain.GetInstance().MainLogAppend(eMainLogType.Left4Dead2Plugins, false, $"[LOG IO]{e.StackTrace}]");
+				}
+			}
+		}
+
 		protected class csData()
 		{
 			public string SteamID64 = string.Empty;
@@ -251,6 +303,19 @@ namespace Console_Program_Control.Data
 				ToDay_Kill_Witch = 0;
 				lastUpdateDate = DateTime.Now;
 			}
+		}
+
+		protected class IOData
+		{
+			public string Target;
+			public string Data;
+			public eIOType type;
+		}
+
+		protected enum eIOType
+		{
+			Overide = 0,
+			Append = 1,
 		}
 	}
 }

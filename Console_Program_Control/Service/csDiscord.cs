@@ -1,12 +1,16 @@
-﻿using Console_Program_Control.Data;
+﻿using Azure;
+using Console_Program_Control.Data;
+using Console_Program_Control.Data.LEFT4DEAD2;
 using Console_Program_Control.HIDE.CODE;
 using Console_Program_Control.Service.AI;
 using Console_Program_Control.Service.Command;
+using Console_Program_Control.Service.Left4Dead2;
 using Discord;
 using Discord.Commands;
 using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
+using Org.BouncyCastle.Crypto.Engines;
 using System.Text;
 using static Console_Program_Control.Data.csDiscordVoiceChannelLog;
 
@@ -166,8 +170,8 @@ namespace Console_Program_Control.Service
 			csLeft4Dead2Plugins l4d2p = csLeft4Dead2Plugins.GetInstance();
 			if (message.Channel.Name.Equals(l4d2p.TargetChannelName))
 			{
-				string sendMsg = $"[{(message.Author as SocketGuildUser).DisplayName}]{msg}";
-				l4d2p.SendChat(sendMsg);
+				string sendMsg = $"SendChat|[{(message.Author as SocketGuildUser).DisplayName}]{msg}";
+				l4d2p.SendMsg(sendMsg);
 			}
 
 			if (msg.IndexOf(setting.CommandSTX) == 0)
@@ -315,6 +319,203 @@ namespace Console_Program_Control.Service
 							}
 						}
 						break;
+					case "l4d2-새맵추가":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							map.editMap = new csLeft4Dead2PluginsMapControl.Map();
+							response = map.dbShowEditMap();
+						}
+						break;
+					case "l4d2-맵수정":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							response = map.dbShowEditMap();
+						}
+						break;
+					case "l4d2-맵저장":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							map.editMap = null;
+							map.editChapter = null;
+
+							if (map.Save())
+							{
+								response = "저장 완료";
+							}
+							else
+							{
+								response = "저장 실패";
+							}
+						}
+						break;
+					case "l4d2-맵불러오기":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							map.editMap = null;
+							map.editChapter = null;
+
+							if (map.Load())
+							{
+								response = "불러오기 완료";
+							}
+							else
+							{
+								response = "불러오기 실패";
+							}
+						}
+						break;
+					case "l4d2-맵이름지정":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							if (map.editMap == null) map.editMap = new csLeft4Dead2PluginsMapControl.Map();
+
+							map.editMap.sMapName = commandSplit[1];
+							response = map.dbShowEditMap();
+						}
+						break;
+					case "l4d2-맵스킵지정":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							if (map.editMap == null) map.editMap = new csLeft4Dead2PluginsMapControl.Map();
+
+							map.editMap.isSkip = map.editMap.isSkip == false;
+							response = map.dbShowEditMap();
+						}
+						break;
+					case "l4d2-챕터추가":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							map.editChapter = new csLeft4Dead2PluginsMapControl.Chapter();
+
+							response = map.dbShowEditChapter();
+						}
+						break;
+					case "l4d2-챕터이름지정":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							if (map.editMap == null)
+							{
+								response = "지정된 수정맵이 없음";
+								break;
+							}
+
+							if (map.editChapter == null)
+							{
+								response = "지정된 수정챕터가 없음";
+								break;
+							}
+
+							map.editChapter.sChapterName = commandSplit[1];
+
+							response = map.dbShowEditChapter();
+						}
+						break;
+					case "l4d2-챕터코드지정":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+							if (map.editMap == null)
+							{
+								response = "지정된 수정맵이 없음";
+								break;
+							}
+
+							if (map.editChapter == null)
+							{
+								response = "지정된 수정챕터가 없음";
+								break;
+							}
+
+							map.editChapter.sChapterCode = commandSplit[1];
+
+							response = map.dbShowEditChapter();
+						}
+						break;
+					case "l4d2-reloaddelay":
+						{
+							if (csPrivateCode.DiscordAdminID.ToString() != SenderUID && csPrivateCode.DiscordSubAdminID.ToString() != SenderUID)
+							{
+								response = "사용 불가";
+								break;
+							}
+
+							csLeft4Dead2Plugins plugins = csLeft4Dead2Plugins.GetInstance();
+
+							if (int.TryParse(commandSplit[1], out int delay))
+							{
+								plugins.ReLoadDelay = delay;
+								plugins.Save();
+								
+								response = "적용 완료";
+							}
+							else
+							{
+								response = "적용 실패";
+							}
+						}
+						break;
 					case "help":
 						{
 							StringBuilder sb = new StringBuilder();
@@ -407,6 +608,8 @@ namespace Console_Program_Control.Service
 
 			if (arg is SocketMessageComponent messageComponent)
 			{
+				if (messageComponent == null) return;
+
 				if (messageComponent.Data.CustomId == "Server_Select_Menu")
 				{
 					var values = messageComponent.Data.Values.First().Split("|");
@@ -463,6 +666,77 @@ namespace Console_Program_Control.Service
 
 					bool isPass = control.process_WriteMSG($"tp {values[0]} {values[1]}");
 					await messageComponent.RespondAsync(isPass ? "텔레포트 성공" : "텔레포트 실패");
+					//await messageComponent.DeleteOriginalResponseAsync();
+				}
+				else if (messageComponent.Data.CustomId == "Select_Menu_PlugIn_Left4Dead2_ACS-MapChange")
+				{
+					var values = messageComponent.Data.Values.First().Split("|");
+
+					if (arg.User.Id.ToString() != values[0])
+					{
+						await messageComponent.RespondAsync("당신이 실행한 명령이 아닐텐대?");
+						return;
+					}
+
+					csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+					int mapIndex = int.Parse(values[1]);
+
+					string response = $"사용 가능 챕터\n선택된 맵 : {map.maps[mapIndex].sMapName}";
+					if (map.maps[mapIndex].isSkip)
+					{
+						response += "[SKIP]";
+					}
+					response += "\n";
+
+					List<SelectMenuOptionBuilder> lSMB = new List<SelectMenuOptionBuilder>();
+
+					for (int i = 0; i < map.maps[mapIndex].chapters.Count; i++)
+					{
+						string label = map.maps[mapIndex].chapters[i].sChapterName;
+						if (map.maps[mapIndex].chapters[i].isSkip) label += "[SKIP]";
+
+						lSMB.Add(new SelectMenuOptionBuilder()
+							.WithLabel(label)
+							.WithValue($"{messageComponent.User.Id.ToString()}|{mapIndex}|{i}"));
+					}
+
+					var components = new ComponentBuilder()
+						.WithSelectMenu("Select_Menu_PlugIn_Left4Dead2_ACS-ChapterChange", lSMB)
+						.WithButton("뒤로", $"btnGamePluginLeft4Dead2_ACS-MapChange_{messageComponent.User.Id}", ButtonStyle.Secondary);
+
+					await (messageComponent).UpdateAsync(msg =>
+					{
+						msg.Content = response;
+						msg.Components = components.Build();
+					});
+				}
+				else if (messageComponent.Data.CustomId == "Select_Menu_PlugIn_Left4Dead2_ACS-ChapterChange")
+				{
+					var values = messageComponent.Data.Values.First().Split("|");
+
+					if (arg.User.Id.ToString() != values[0])
+					{
+						await messageComponent.RespondAsync("당신이 실행한 명령이 아닐텐대?");
+						return;
+					}
+
+					int mapIndex = int.Parse(values[1]);
+					int chapterIndex = int.Parse(values[2]);
+
+					csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+
+					string command = $"changelevel {map.maps[mapIndex].chapters[chapterIndex].sChapterCode}";
+
+					bool isDone = control.process_WriteMSG(command);
+					string response = string.Format("명령 전송 {1} : {0}",
+						command, isDone ? "성공" : "실패");
+
+					await (messageComponent).UpdateAsync(msg =>
+					{
+						msg.Content = response;
+						msg.Components = new ComponentBuilder().Build(); // 버튼 제거
+					});
 				}
 			}
 		}
@@ -496,6 +770,14 @@ namespace Console_Program_Control.Service
 			}
 
 			return false;
+		}
+
+		public bool IsGatewayConnected()
+		{
+			// 게이트웨이 웹소켓 연결 상태
+			return client.ConnectionState == ConnectionState.Connected
+				&& client.LoginState == LoginState.LoggedIn
+				&& client.CurrentUser != null; // 토큰 OK & Ready 이후라면 보통 채워짐
 		}
 	}
 }

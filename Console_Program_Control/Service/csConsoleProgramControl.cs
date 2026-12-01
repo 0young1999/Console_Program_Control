@@ -1,4 +1,5 @@
 ﻿using Console_Program_Control.Data;
+using Console_Program_Control.Service.Left4Dead2;
 using CoreRCON;
 using Discord.Commands;
 using System.Diagnostics;

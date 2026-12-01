@@ -1,7 +1,9 @@
 ﻿using Console_Program_Control.Data;
+using Console_Program_Control.Data.LEFT4DEAD2;
 using Console_Program_Control.HIDE.CODE;
 using Console_Program_Control.MiniGame;
 using Console_Program_Control.Service.AI;
+using Console_Program_Control.Service.Left4Dead2;
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
@@ -466,17 +468,17 @@ namespace Console_Program_Control.Service.Command
 		{
 			csConsoleTargetControl ctc = csConsoleTargetControl.GetInstance();
 
-			if (csConsoleProgramControl.GetInstance().isAlive() == false)
-			{
-				await RespondAsync("서버가 꺼져있어 명령 실행이 불가능해!");
-				return;
-			}
-
 			ulong uid = Context.User.Id;
 			string nickName = Context.Guild.GetUser(Context.User.Id)?.DisplayName ?? "UnKnown";
 
 			if (ctc.getTarget().GameType == GameType.Minecraft)
 			{
+				if (csConsoleProgramControl.GetInstance().isAlive() == false)
+				{
+					await RespondAsync("서버가 꺼져있어 명령 실행이 불가능해!");
+					return;
+				}
+
 				StringBuilder sb = new StringBuilder();
 				sb.AppendLine("게임 플러그인");
 
@@ -495,7 +497,7 @@ namespace Console_Program_Control.Service.Command
 
 				// 버튼 생성
 				ComponentBuilder button;
-				if (uid != csPrivateCode.DiscordAdminID)
+				if (uid != csPrivateCode.DiscordAdminID && uid != csPrivateCode.DiscordSubAdminID)
 				{
 					button = new ComponentBuilder()
 						.WithButton("내 프로필 보기", $"btnGamePluginLeft4Dead2_MyProfile_{uid}", ButtonStyle.Secondary);
@@ -504,7 +506,8 @@ namespace Console_Program_Control.Service.Command
 				{
 					button = new ComponentBuilder()
 						.WithButton("내 프로필 보기", $"btnGamePluginLeft4Dead2_MyProfile_{uid}", ButtonStyle.Secondary)
-						.WithButton("서버 부하", $"btnGamePluginLeft4Dead2_ServerLoad_{uid}", ButtonStyle.Secondary);
+						.WithButton("서버 부하", $"btnGamePluginLeft4Dead2_ServerLoad_{uid}", ButtonStyle.Secondary)
+						.WithButton("맵 제어", $"btnGamePluginLeft4Dead2_ACS_{uid}", ButtonStyle.Secondary);
 				}
 
 				// 버튼이 포함된 메시지 응답
@@ -524,7 +527,7 @@ namespace Console_Program_Control.Service.Command
 			csConsoleProgramControl cpc = csConsoleProgramControl.GetInstance();
 			if (ctc.getTarget().GameType != GameType.Minecraft)
 			{
-				await ((SocketMessageComponent)(Context.Interaction)).UpdateAsync(msg =>
+				await ((SocketMessageComponent)(Context.Interaction)).ModifyOriginalResponseAsync(msg =>
 				{
 					msg.Content = "서버 타입이 변경됬서";
 					msg.Components = new ComponentBuilder().Build(); // 버튼 제거
@@ -533,7 +536,7 @@ namespace Console_Program_Control.Service.Command
 			}
 			if (cpc.isAlive() == false)
 			{
-				await ((SocketMessageComponent)(Context.Interaction)).UpdateAsync(msg =>
+				await ((SocketMessageComponent)(Context.Interaction)).ModifyOriginalResponseAsync(msg =>
 				{
 					msg.Content = "서버가 꺼져서 명령을 실행할수 없서";
 					msg.Components = new ComponentBuilder().Build(); // 버튼 제거
@@ -559,7 +562,7 @@ namespace Console_Program_Control.Service.Command
 
 			if (request == null || string.IsNullOrEmpty(request.MinecraftName))
 			{
-				await ((SocketMessageComponent)(Context.Interaction)).UpdateAsync(msg =>
+				await ((SocketMessageComponent)(Context.Interaction)).ModifyOriginalResponseAsync(msg =>
 				{
 					msg.Content = "유저 정보를 가져올수 없서 명령 실행이 불가능해";
 					msg.Components = new ComponentBuilder().Build(); // 버튼 제거
@@ -589,6 +592,11 @@ namespace Console_Program_Control.Service.Command
 					var components = new ComponentBuilder().WithSelectMenu("Select_Menu_PlugIn_Minecraft", lSMB).Build();
 
 					await RespondAsync("TP 가능 대상", components: components);
+					//await ((SocketMessageComponent)(Context.Interaction)).ModifyOriginalResponseAsync(msg =>
+					//{
+					//	msg.Content = "TP 가능 대상";
+					//	msg.Components = components;
+					//});
 					break;
 				case "KILL":
 					bool isPass = cpc.process_WriteMSG($"kill {request.MinecraftName}");
@@ -597,6 +605,7 @@ namespace Console_Program_Control.Service.Command
 						msg.Content = isPass ? $"{(Context.User as SocketGuildUser).DisplayName}님이 자살 했서" : $"{(Context.User as SocketGuildUser).DisplayName}님의 자살이 실패 했서";
 						msg.Components = new ComponentBuilder().Build(); // 버튼 제거
 					});
+					//await ((SocketMessageComponent)(Context.Interaction)).DeleteOriginalResponseAsync();
 					break;
 			}
 		}
@@ -615,15 +624,15 @@ namespace Console_Program_Control.Service.Command
 				});
 				return;
 			}
-			if (cpc.isAlive() == false)
-			{
-				await ((SocketMessageComponent)(Context.Interaction)).UpdateAsync(msg =>
-				{
-					msg.Content = "서버가 꺼져서 명령을 실행할수 없서";
-					msg.Components = new ComponentBuilder().Build(); // 버튼 제거
-				});
-				return;
-			}
+			//if (cpc.isAlive() == false)
+			//{
+			//	await ((SocketMessageComponent)(Context.Interaction)).UpdateAsync(msg =>
+			//	{
+			//		msg.Content = "서버가 꺼져서 명령을 실행할수 없서";
+			//		msg.Components = new ComponentBuilder().Build(); // 버튼 제거
+			//	});
+			//	return;
+			//}
 
 			string[] splits = dynamicData.Split('_');
 
@@ -669,10 +678,6 @@ namespace Console_Program_Control.Service.Command
 				case "ServerLoad":
 					{
 						string response;
-						if (Context.User.Id != csPrivateCode.DiscordAdminID)
-						{
-							return;
-						}
 
 						csLeft4Dead2Plugins plugins = csLeft4Dead2Plugins.GetInstance();
 
@@ -683,7 +688,6 @@ namespace Console_Program_Control.Service.Command
 						lock (plugins.ReceiveThreadLoadString)
 						{
 							response = $"{plugins.ReceiveThreadLoadString.ToString()}";
-
 						}
 
 						var button = new ComponentBuilder()
@@ -696,6 +700,92 @@ namespace Console_Program_Control.Service.Command
 						});
 					}
 					break;
+				case "ACS":
+					{
+						//var button = new ComponentBuilder()
+						//	.WithButton("맵 변경", $"btnGamePluginLeft4Dead2_ACS-MapChange_{Context.User.Id}", ButtonStyle.Secondary)
+						//	.WithButton("맵 정보 수정", $"btnGamePluginLeft4Dead2_ACS-MapEdit_{Context.User.Id}", ButtonStyle.Secondary);
+						var button = new ComponentBuilder()
+							.WithButton("맵 변경", $"btnGamePluginLeft4Dead2_ACS-MapChange_{Context.User.Id}", ButtonStyle.Secondary);
+						await ((SocketMessageComponent)(Context.Interaction)).UpdateAsync(msg =>
+						{
+							msg.Content = "Automatic Campaign Switcher";
+							msg.Components = button.Build();
+						});
+					}
+					break;
+				case "ACS-MapChange":
+					{
+						csLeft4Dead2PluginsMapControl map = csLeft4Dead2PluginsMapControl.GetInstance();
+						List<SelectMenuOptionBuilder> lSMB = new List<SelectMenuOptionBuilder>();
+
+						for (int i = 0; i < map.maps.Count; i++)
+						{
+							string label = map.maps[i].sMapName;
+							if (map.maps[i].isSkip) label += "[SKIP]";
+
+							lSMB.Add(new SelectMenuOptionBuilder()
+								.WithLabel(label)
+								.WithValue($"{Context.User.Id.ToString()}|{i}"));
+						}
+
+						var components = new ComponentBuilder()
+							.WithSelectMenu("Select_Menu_PlugIn_Left4Dead2_ACS-MapChange", lSMB)
+							.WithButton("뒤로", $"btnGamePluginLeft4Dead2_ACS_{Context.User.Id}", ButtonStyle.Secondary);
+
+						await ((SocketMessageComponent)(Context.Interaction)).UpdateAsync(msg =>
+						{
+							msg.Content = "사용 가능 맵";
+							msg.Components = components.Build();
+						});
+					}
+					break;
+			}
+		}
+
+		[SlashCommand("태그_추가", "게임 추천 채널에 태그를 추가합니다.")]
+		public async Task AsyncTagAdd(string 태그)
+		{
+			List<SocketForumChannel> forumChannels = Context.Guild.Channels.OfType<SocketForumChannel>().Where(x => x.Name == "게임-추천").ToList();
+
+			if (forumChannels == null || forumChannels.Count == 0)
+			{
+				await RespondAsync("게임-추천 채널을 찾을 수 없습니다.", ephemeral: true);
+				return;
+			}
+
+			if (forumChannels.Count > 1)
+			{
+				await RespondAsync("게임-추천 채널이 2개 이상 감지 되었습니다.\n관리자에게 문의하세요.", ephemeral: true);
+				return;
+			}
+
+			SocketForumChannel forumChannel = forumChannels.First();
+
+			if (forumChannel.Tags.Any(x => x.Name.Equals(태그, StringComparison.OrdinalIgnoreCase)))
+			{
+				await RespondAsync(
+					$"`{태그}` 태그는 이미 존재합니다.",
+					ephemeral: true
+				);
+				return;
+			}
+
+			var tags = forumChannel.Tags.Cast<IForumTag>().ToList();
+
+			tags.Add(new ForumTagBuilder().WithName(태그).WithModerated(false).Build());
+
+			try
+			{
+				await forumChannel.ModifyAsync(x =>
+				{
+					x.Tags = tags;
+				});
+				await RespondAsync($"✅ `{태그}` 태그를 추가했습니다.");
+			}
+			catch (Exception e)
+			{
+				await RespondAsync($"태그 추가 실패!\n{e.Message}");
 			}
 		}
 	}
